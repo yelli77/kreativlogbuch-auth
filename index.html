@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZostPPJE58WY/bt6N67+g0L0snjRMMbNtOdqZwnez3w='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-lN6/d+GHpJ3zLlnLy5wL3CbijMRN8m6zU5V71HqBI+s='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     />
     <meta name="referrer" content="no-referrer" />
     <title>Kreativlogbuch Anmeldung</title>
@@ -15,14 +15,49 @@
         color: #1a1a1a;
         background: #faf8f5;
       }
-      #message {
+      #shell {
         max-width: 28rem;
         line-height: 1.5;
+      }
+      #message {
+        margin: 0 0 1.25rem;
+      }
+      #fallback {
+        display: none;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 48px;
+        margin: 0 0 0.75rem;
+        padding: 0.75rem 1rem;
+        border: none;
+        border-radius: 999px;
+        background: #9e2a4a;
+        color: #ffffff;
+        font: inherit;
+        font-size: 1.05rem;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        line-height: 1.25;
+      }
+      #fallback[aria-disabled="true"] {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      #hint {
+        display: none;
+        margin: 0;
+        font-size: 0.875rem;
+        color: #4a4a4a;
       }
     </style>
   </head>
   <body>
-    <p id="message">Weiterleitung zur App …</p>
+    <div id="shell">
+      <p id="message">Weiterleitung zur App …</p>
+      <a id="fallback" href="#" rel="noopener noreferrer">Zurück zur App</a>
+      <p id="hint">Öffnet sich die App nicht von selbst? Tippe auf den Button.</p>
+    </div>
     <script>
       (function () {
         var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -84,6 +119,15 @@
         }
         function showError(msg) {
           document.getElementById("message").textContent = msg;
+          document.getElementById("fallback").style.display = "none";
+          document.getElementById("hint").style.display = "none";
+        }
+        function showFallback(target) {
+          var link = document.getElementById("fallback");
+          link.href = target;
+          link.style.display = "block";
+          link.removeAttribute("aria-disabled");
+          document.getElementById("hint").style.display = "block";
         }
         try {
           var hash = window.location.hash;
@@ -108,7 +152,10 @@
           }
           var forwarded = buildForwarded(params);
           var target = parsed.returnUrl + (forwarded ? "#" + forwarded : "");
-          window.location.replace(target);
+          showFallback(target);
+          window.setTimeout(function () {
+            window.location.replace(target);
+          }, 0);
         } catch (err) {
           showError("Weiterleitung fehlgeschlagen.");
         }
