@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZostPPJE58WY/bt6N67+g0L0snjRMMbNtOdqZwnez3w='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Kreativlogbuch Anmeldung</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+        color: #1a1a1a;
+        background: #faf8f5;
+      }
+      #message {
+        max-width: 28rem;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="message">Weiterleitung zur App …</p>
+    <script>
+      (function () {
+        var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        function base64ToBytes(base64) {
+          var clean = base64.replace(/=+$/, "");
+          var out = [];
+          for (var i = 0; i < clean.length; i += 4) {
+            var a = B64.indexOf(clean.charAt(i));
+            var b = B64.indexOf(clean.charAt(i + 1));
+            var c = B64.indexOf(clean.charAt(i + 2));
+            var d = B64.indexOf(clean.charAt(i + 3));
+            if (a < 0 || b < 0) throw new Error("base64");
+            out.push((a << 2) | (b >> 4));
+            if (clean.charAt(i + 2) && clean.charAt(i + 2) !== "=" && c >= 0) {
+              out.push(((b & 15) << 4) | (c >> 2));
+            }
+            if (clean.charAt(i + 3) && clean.charAt(i + 3) !== "=" && d >= 0) {
+              out.push(((c & 3) << 6) | d);
+            }
+          }
+          return new Uint8Array(out);
+        }
+        function base64UrlDecode(encoded) {
+          try {
+            var padded = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
+            var bytes = base64ToBytes(padded);
+            return new TextDecoder().decode(bytes);
+          } catch (e) {
+            return null;
+          }
+        }
+        function isAllowedExpoReturnUrl(url) {
+          var trimmed = url.trim();
+          return trimmed.indexOf("exp://") === 0 || trimmed.indexOf("exps://") === 0;
+        }
+        function parseOAuthState(state) {
+          var dot = state.indexOf(".");
+          if (dot <= 0) return null;
+          var nonce = state.slice(0, dot);
+          if (!nonce || nonce.length < 16) return null;
+          var returnUrl = base64UrlDecode(state.slice(dot + 1));
+          if (!returnUrl || !isAllowedExpoReturnUrl(returnUrl)) return null;
+          return { nonce: nonce, returnUrl: returnUrl };
+        }
+        function buildForwarded(params) {
+          var out = new URLSearchParams();
+          var error = params.get("error");
+          if (error) {
+            out.set("error", error);
+            var state = params.get("state");
+            if (state) out.set("state", state);
+            return out.toString();
+          }
+          ["access_token", "expires_in", "state"].forEach(function (key) {
+            var value = params.get(key);
+            if (value != null && value !== "") out.set(key, value);
+          });
+          return out.toString();
+        }
+        function showError(msg) {
+          document.getElementById("message").textContent = msg;
+        }
+        try {
+          var hash = window.location.hash;
+          if (!hash || hash.length < 2) {
+            showError("Keine Anmeldedaten erhalten.");
+            return;
+          }
+          var params = new URLSearchParams(hash.slice(1));
+          var state = params.get("state");
+          if (!state) {
+            showError("Anmeldung abgebrochen.");
+            return;
+          }
+          var parsed = parseOAuthState(state);
+          if (!parsed) {
+            showError("Ungültige Weiterleitung.");
+            return;
+          }
+          if (!params.get("error") && !params.get("access_token")) {
+            showError("Anmeldung abgebrochen.");
+            return;
+          }
+          var forwarded = buildForwarded(params);
+          var target = parsed.returnUrl + (forwarded ? "#" + forwarded : "");
+          window.location.replace(target);
+        } catch (err) {
+          showError("Weiterleitung fehlgeschlagen.");
+        }
+      })();
+    </script>
+  </body>
+</html>
